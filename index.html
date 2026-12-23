@@ -301,7 +301,7 @@ input::placeholder{color:var(--soft);opacity:1}
   .sheet{inset:0 0 0 auto;width:min(480px,92vw);height:100dvh;border-width:0 0 0 4px;border-radius:0}
   .sheet[open]{animation-name:slide}
   .grab{padding-top:14px;touch-action:auto}.grab i{display:none}
-  #app:has(.note) h1{margin-top:58px}
+  #app:has(.note) h1{margin-top:74px}
   .notes{position:absolute;margin:0;left:12px;right:calc(clamp(360px,34vw,470px) + 12px);top:56px}
 }
 @media(min-width:680px){.filters .chips{justify-content:center}}
@@ -346,7 +346,7 @@ input::placeholder{color:var(--soft);opacity:1}
       <button type="button" id="mode-que" data-mode="que">Lắc quẻ</button>
       <button type="button" id="mode-wheel" data-mode="wheel">Vòng quay</button>
     </div>
-    <button type="button" id="sound" class="sound" aria-pressed="true"></button>
+    <button type="button" id="sound" class="sound" aria-pressed="false"></button>
     <section class="stage" id="stage" aria-label="Sân khấu">
       <div class="decor left" id="decor-left" aria-hidden="true"></div>
       <div class="decor right" id="decor-right" aria-hidden="true"></div>
@@ -615,7 +615,7 @@ Salad ức gà: kho, nhe, nhanh
   var emptyRound = () => ({ startedAt: null, rejected: [], current: null });
   var fresh = () => ({
     version: 1,
-    settings: { mode: "que", sound: true, soundSet: false, filters: [], inAppDismissed: false, installHinted: false },
+    settings: { mode: "que", sound: false, soundPicked: false, filters: [], inAppDismissed: false, installHinted: false },
     dishes: defaultDishes(),
     picks: [],
     round: emptyRound()
@@ -628,9 +628,9 @@ Salad ức gà: kho, nhe, nhanh
     const set = raw.settings || {};
     s.settings = {
       mode: set.mode === "wheel" ? "wheel" : "que",
-      sound: set.soundSet === true ? set.sound === true : true,
-      // bật sẵn cho tới khi người dùng tự chọn
-      soundSet: set.soundSet === true,
+      sound: set.soundPicked === true && set.sound === true,
+      // tắt sẵn; bỏ qua lựa chọn lưu từ bản cũ từng bật sẵn
+      soundPicked: set.soundPicked === true,
       filters: tagsOf(set.filters),
       inAppDismissed: set.inAppDismissed === true,
       installHinted: set.installHinted === true
@@ -777,18 +777,20 @@ Salad ức gà: kho, nhe, nhanh
       }
       return;
     }
-    if (navigator.userActivation?.hasBeenActive === false) return;
     try {
       if (!ctx) build();
       master.gain.value = 0.8;
-      ctx.resume();
+      ctx.resume().catch(() => {
+      });
       startMusic();
     } catch {
       on = false;
     }
   }
+  var playing = () => ctx?.state === "running";
   document.addEventListener("visibilitychange", () => {
-    if (ctx && on) document.hidden ? ctx.suspend() : ctx.resume();
+    if (ctx && on) (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {
+    });
   });
   function env(at, dur, vol, out = master) {
     const g = ctx.createGain(), t = ctx.currentTime + at;
@@ -1809,8 +1811,8 @@ Salad ức gà: kho, nhe, nhanh
   $("open-dishes").addEventListener("click", panels.openDishes);
   $("open-history").addEventListener("click", panels.openHistory);
   $("sound").addEventListener("click", () => {
-    state.settings.sound = !state.settings.sound;
-    state.settings.soundSet = true;
+    state.settings.sound = state.settings.sound && !playing() ? true : !state.settings.sound;
+    state.settings.soundPicked = true;
     setSound(state.settings.sound);
     commit();
     setTimeout(sfx.win, 80);
@@ -1845,11 +1847,9 @@ Salad ức gà: kho, nhe, nhanh
   });
   var unlock = (e) => {
     if (e.target.closest?.("#sound")) return;
-    if (state.settings.sound) setSound(true);
-    if (navigator.userActivation?.hasBeenActive !== false) for (const t of UNLOCK) removeEventListener(t, unlock, true);
+    if (state.settings.sound && !playing()) setSound(true);
   };
-  var UNLOCK = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
-  for (const t of UNLOCK) addEventListener(t, unlock, true);
+  for (const t of ["touchend", "pointerup", "keydown", "click"]) addEventListener(t, unlock, true);
   addEventListener("click", (e) => {
     const b = e.target.closest?.("button");
     if (b && !["sound", "go", "hub", "accept", "reject"].includes(b.id)) sfx.pop();
