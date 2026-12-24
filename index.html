@@ -105,8 +105,10 @@ h1{order:1;position:relative;z-index:2;text-align:center;font-size:clamp(28px,8.
 .filters .chips::-webkit-scrollbar{display:none}
 .go-bar{order:5;flex:none;background:var(--ground);padding:6px 16px 12px;display:flex;justify-content:center;position:relative;z-index:1}
 .go{width:100%;max-width:520px;min-height:62px;font-size:27px;border-radius:22px}
-.dock{order:6;position:relative;z-index:1;flex:none;background:var(--ground);display:flex;justify-content:center;gap:2px;padding:2px 8px calc(8px + env(safe-area-inset-bottom));touch-action:none}
+.dock{order:6;position:relative;z-index:1;flex:none;background:var(--ground);display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;padding:2px 8px calc(8px + env(safe-area-inset-bottom));touch-action:none}
 .dock button{min-height:44px;padding:4px 9px;display:flex;align-items:center;gap:6px;white-space:nowrap;border:0;border-radius:12px;background:none;color:#FFF6DF;font-weight:700;font-size:14.5px}
+.visits{flex:0 0 100%;text-align:center;color:#FFF6DF;font-size:13px;line-height:20px}
+.visits b{color:var(--yellow)}
 .dock button .ic{width:22px;height:22px}
 .dock :focus-visible{outline-color:var(--yellow);box-shadow:none;outline-offset:-2px}
 .recent,.blank{display:none}
@@ -387,6 +389,7 @@ input::placeholder{color:var(--soft);opacity:1}
     <nav class="dock" aria-label="Công cụ">
       <button type="button" id="open-dishes"></button>
       <button type="button" id="open-history"></button>
+      <p class="visits" id="visits" hidden></p>
     </nav>
   </aside>
   <div class="notes" id="notes"></div>
@@ -1473,6 +1476,49 @@ Salad ức gà: kho, nhe, nhanh
     };
   }
 
+  // ../site/js/visits.js
+  var COUNTER = "https://abacus.jasoncameron.dev";
+  var ID = "angi-zatalab/luot-khach";
+  var LIVE_HOST = "angi.zatalab.com";
+  var KEY2 = "hnag:visits";
+  var GAP = 30 * 6e4;
+  var read = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY2));
+      return { n: Number.isSafeInteger(v?.n) ? v.n : 0, at: Number(v?.at) || 0 };
+    } catch {
+      return { n: 0, at: 0 };
+    }
+  };
+  var write = (v) => {
+    try {
+      localStorage.setItem(KEY2, JSON.stringify(v));
+    } catch {
+    }
+  };
+  async function showVisits(el) {
+    if (!COUNTER) return;
+    const old = read(), now = Date.now(), b = document.createElement("b");
+    const show = (n) => {
+      b.textContent = n.toLocaleString("vi-VN");
+      el.replaceChildren("Thầy Mướp đã đón ", b, " lượt khách");
+      el.hidden = false;
+    };
+    if (old.n) show(old.n);
+    const fresh2 = location.hostname === LIVE_HOST && !(now - old.at >= 0 && now - old.at < GAP);
+    const stop = new AbortController(), timer3 = setTimeout(() => stop.abort(), 8e3);
+    try {
+      const res = await fetch(`${COUNTER}/${fresh2 ? "hit" : "get"}/${ID}`, { signal: stop.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      const { value } = await res.json();
+      if (!res.ok || !Number.isSafeInteger(value) || value < 1) return;
+      write({ n: value, at: fresh2 ? now : old.at });
+      show(value);
+    } catch {
+    } finally {
+      clearTimeout(timer3);
+    }
+  }
+
   // ../site/js/app.js
   function track(event) {
     void event;
@@ -1890,6 +1936,7 @@ Salad ức gà: kho, nhe, nhanh
   }, () => {
   });
   track("open");
+  showVisits($("visits"));
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(() => {
     });
