@@ -1481,13 +1481,12 @@ Salad ức gà: kho, nhe, nhanh
   var ID = "angi-zatalab/luot-khach";
   var LIVE_HOST = "angi.zatalab.com";
   var KEY2 = "hnag:visits";
-  var GAP = 30 * 6e4;
   var read = () => {
     try {
-      const v = JSON.parse(localStorage.getItem(KEY2));
-      return { n: Number.isSafeInteger(v?.n) ? v.n : 0, at: Number(v?.at) || 0 };
+      const n = JSON.parse(localStorage.getItem(KEY2))?.n;
+      return Number.isSafeInteger(n) ? n : 0;
     } catch {
-      return { n: 0, at: 0 };
+      return 0;
     }
   };
   var write = (v) => {
@@ -1498,20 +1497,19 @@ Salad ức gà: kho, nhe, nhanh
   };
   async function showVisits(el) {
     if (!COUNTER) return;
-    const old = read(), now = Date.now(), b = document.createElement("b");
+    const old = read(), b = document.createElement("b");
     const show = (n) => {
       b.textContent = n.toLocaleString("vi-VN");
       el.replaceChildren("Thầy Mướp đã đón ", b, " lượt khách");
       el.hidden = false;
     };
-    if (old.n) show(old.n);
-    const fresh2 = location.hostname === LIVE_HOST && !(now - old.at >= 0 && now - old.at < GAP);
+    if (old) show(old);
     const stop = new AbortController(), timer3 = setTimeout(() => stop.abort(), 8e3);
     try {
-      const res = await fetch(`${COUNTER}/${fresh2 ? "hit" : "get"}/${ID}`, { signal: stop.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      const res = await fetch(`${COUNTER}/${location.hostname === LIVE_HOST ? "hit" : "get"}/${ID}`, { signal: stop.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
       const { value } = await res.json();
       if (!res.ok || !Number.isSafeInteger(value) || value < 1) return;
-      write({ n: value, at: fresh2 ? now : old.at });
+      write({ n: value });
       show(value);
     } catch {
     } finally {
